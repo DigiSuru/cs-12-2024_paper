@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Exam Review: SS-03 Computer Science 2024</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #fdfbf7; color: #1f2937; }
+        .chart-container { position: relative; width: 100%; max-width: 600px; margin-left: auto; margin-right: auto; height: 300px; max-height: 400px; }
+        @media (min-width: 768px) { .chart-container { height: 350px; } }
+        .card-hover:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05); }
+        .transition-all-300 { transition: all 0.3s ease-in-out; }
+        .active-nav { border-bottom: 2px solid #ea580c; color: #ea580c; font-weight: 600; }
+        .option-btn.correct { background-color: #d1fae5; border-color: #10b981; color: #065f46; }
+        .option-btn.incorrect { background-color: #fee2e2; border-color: #ef4444; color: #991b1b; }
+        /* Hide scrollbar for clean horizontal scroll areas if needed, though mostly avoided */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+    <!-- Chosen Palette: Warm Neutrals (Background #fdfbf7) with Slate Blue (#475569) text/accents and Energetic Orange (#ea580c) for highlights/actions. -->
+    
+    <!-- Application Structure Plan: 
+         1. Header: Context setting (Subject, Year).
+         2. Navigation: Tab-based system (Quiz, Concepts, Algorithms, Analysis) to break down the monolithic exam into consumable modules.
+         3. Section 1 "Knowledge Check" (MCQ & Fill Blanks): Interactive quiz format for Section A. Instant feedback to reinforce learning.
+         4. Section 2 "Concept Explorer" (Short Answers): Flashcard-style grid for Definitions and Differences. User clicks to reveal answers.
+         5. Section 3 "Algorithm Lab" (Long Answers): Interactive simulations for Linear Search steps and Postfix conversion, plus a Chart.js visualization for Time Complexity. This transforms static "write steps" questions into dynamic visual experiences.
+         6. Section 4 "System Analysis" (DB & Network): Comparison views for SQL vs File System and Network topologies.
+         7. Footer: Summary.
+         
+         Rationale: Grouping by "Question Type" (Quiz vs. Concept vs. Algo) is more engaging for a digital learner than following the strict Section A/B/C/D linear order of the paper.
+    -->
+    
+    <!-- Visualization & Content Choices:
+         1. Chart.js Line Chart: Used in "Algorithm Lab" to visualize Time Complexity (Q17). 
+            Goal: Inform/Compare. 
+            Justification: The exam asks "What is time complexity?". A visual graph of O(n) vs O(log n) explains growth rates better than text alone.
+         2. Interactive Array (DOM Elements): Used for Linear Search (Q20).
+            Goal: Change/Process.
+            Justification: The exam asks for "step by step process". Clicking "Next Step" and seeing the highlight move is clearer than reading a static list of steps.
+         3. Quiz Interface (Buttons/DOM): Used for MCQs.
+            Goal: Inform/Assess.
+            Justification: Active recall is better than passive reading.
+         4. Flashcards (CSS Grid): Used for Definitions.
+            Goal: Organize.
+            Justification: Reduces cognitive load by hiding details until requested.
+         
+         CONFIRMATION: NO SVG graphics used. NO Mermaid JS used.
+    -->
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center">
+                    <span class="text-2xl mr-2">🎓</span>
+                    <div>
+                        <h1 class="text-xl font-bold text-slate-800 leading-tight">Exam Master: CS 2024</h1>
+                        <p class="text-xs text-slate-500">SS-03 Computer Science (Optional)</p>
+                    </div>
+                </div>
+                <!-- Desktop Nav -->
+                <nav class="hidden md:flex space-x-8">
+                    <button onclick="switchTab('quiz')" id="nav-quiz" class="active-nav py-5 px-1 text-sm font-medium text-slate-500 hover:text-slate-700 transition-colors">Quiz & Basics</button>
+                    <button onclick="switchTab('concepts')" id="nav-concepts" class="py-5 px-1 text-sm font-medium text-slate-500 hover:text-slate-700 transition-colors">Key Concepts</button>
+                    <button onclick="switchTab('algolab')" id="nav-algolab" class="py-5 px-1 text-sm font-medium text-slate-500 hover:text-slate-700 transition-colors">Algorithm Lab</button>
+                    <button onclick="switchTab('systems')" id="nav-systems" class="py-5 px-1 text-sm font-medium text-slate-500 hover:text-slate-700 transition-colors">DB & Networks</button>
+                </nav>
+                <!-- Mobile Menu Button -->
+                <div class="md:hidden">
+                    <button onclick="toggleMobileMenu()" class="text-slate-600 focus:outline-none">
+                        <span class="text-2xl">☰</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+        <!-- Mobile Nav Panel -->
+        <div id="mobile-menu" class="hidden md:hidden bg-white border-t border-gray-100">
+            <div class="flex flex-col px-4 pt-2 pb-4 space-y-1">
+                <button onclick="switchTab('quiz'); toggleMobileMenu()" class="text-left py-2 text-slate-600 font-medium">Quiz & Basics</button>
+                <button onclick="switchTab('concepts'); toggleMobileMenu()" class="text-left py-2 text-slate-600 font-medium">Key Concepts</button>
+                <button onclick="switchTab('algolab'); toggleMobileMenu()" class="text-left py-2 text-slate-600 font-medium">Algorithm Lab</button>
+                <button onclick="switchTab('systems'); toggleMobileMenu()" class="text-left py-2 text-slate-600 font-medium">DB & Networks</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+
+        <!-- SECTION 1: QUIZ & BASICS -->
+        <section id="quiz-section" class="space-y-8 animate-fade-in">
+            <div class="bg-white rounded-xl shadow-sm p-6 border border-slate-100">
+                <h2 class="text-2xl font-bold text-slate-800 mb-2">Knowledge Check</h2>
+                <p class="text-slate-600 mb-6 leading-relaxed">
+                    Test your understanding of the fundamental concepts from **Section A** of the exam paper. This section covers Python exceptions, file handling, data structures, and basic SQL/Network definitions. Select an answer to see immediate feedback.
+                </p>
+                
+                <!-- Scoreboard -->
+                <div class="flex justify-between items-center bg-slate-50 rounded-lg p-4 mb-6">
+                    <div>
+                        <span class="text-sm font-semibold text-slate-500 uppercase tracking-wide">Current Score</span>
+                        <div class="text-3xl font-bold text-orange-600" id="score-display">0 / 0</div>
+                    </div>
+                    <button onclick="resetQuiz()" class="text-sm text-slate-500 hover:text-orange-600 underline">Reset Quiz</button>
+                </div>
+
+                <!-- Quiz Container -->
+                <div id="quiz-container" class="grid grid-cols-1 gap-6">
+                    <!-- Questions injected by JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: CONCEPTS -->
+        <section id="concepts-section" class="hidden space-y-8 animate-fade-in">
+            <div class="bg-white rounded-xl shadow-sm p-6 border border-slate-100">
+                <h2 class="text-2xl font-bold text-slate-800 mb-2">Concept Explorer</h2>
+                <p class="text-slate-600 mb-6 leading-relaxed">
+                    Explore the definitions and short answers required for **Section B and C**. Click on any card to reveal the detailed answer derived from the solution key. This covers topics like Stack/Queue operations, File handling methods, and sorting definitions.
+                </p>
+
+                <!-- Filter/Tabs for Concepts -->
+                <div class="flex space-x-2 mb-6 overflow-x-auto pb-2 no-scrollbar">
+                    <button onclick="filterConcepts('all')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-2 rounded-full text-sm font-medium transition-colors">All</button>
+                    <button onclick="filterConcepts('Python')" class="bg-blue-100 hover:bg-blue-200 text-blue-800 px-4 py-2 rounded-full text-sm font-medium transition-colors">Python</button>
+                    <button onclick="filterConcepts('DS')" class="bg-purple-100 hover:bg-purple-200 text-purple-800 px-4 py-2 rounded-full text-sm font-medium transition-colors">Data Structures</button>
+                    <button onclick="filterConcepts('SQL')" class="bg-green-100 hover:bg-green-200 text-green-800 px-4 py-2 rounded-full text-sm font-medium transition-colors">SQL</button>
+                </div>
+
+                <!-- Cards Grid -->
+                <div id="concepts-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- Cards injected by JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: ALGORITHM LAB -->
+        <section id="algolab-section" class="hidden space-y-8 animate-fade-in">
+            <div class="bg-white rounded-xl shadow-sm p-6 border border-slate-100">
+                <h2 class="text-2xl font-bold text-slate-800 mb-2">Algorithm Laboratory</h2>
+                <p class="text-slate-600 mb-6 leading-relaxed">
+                    Interactive demonstrations for the algorithmic problems in **Section D**. Visualize Time Complexity, step through a Linear Search, and convert Infix expressions to Postfix.
+                </p>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <!-- Time Complexity Visualization -->
+                    <div class="bg-slate-50 rounded-xl p-6 border border-slate-200">
+                        <div class="mb-4">
+                            <h3 class="text-lg font-bold text-slate-800 flex items-center">
+                                <span class="mr-2">📈</span> Time Complexity (Q17)
+                            </h3>
+                            <p class="text-sm text-slate-600 mt-1">Comparing growth rates: O(1), O(log n), O(n), O(n²).</p>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="complexityChart"></canvas>
+                        </div>
+                        <div class="mt-4 text-sm text-slate-500 bg-white p-3 rounded border border-slate-100">
+                            <strong>Note:</strong> Q17 asks "What is time complexity?". It is the computational time required as a function of input size (n).
+                        </div>
+                    </div>
+
+                    <!-- Linear Search Simulation -->
+                    <div class="bg-slate-50 rounded-xl p-6 border border-slate-200 flex flex-col">
+                        <div class="mb-4">
+                            <h3 class="text-lg font-bold text-slate-800 flex items-center">
+                                <span class="mr-2">🔍</span> Linear Search Simulator (Q20)
+                            </h3>
+                            <p class="text-sm text-slate-600 mt-1">Find Key <strong>20</strong> in [15, 4, 27, 20, 31, 9]</p>
+                        </div>
+                        
+                        <div class="flex-grow flex flex-col justify-center items-center space-y-6">
+                            <!-- Array Visual -->
+                            <div id="ls-array" class="flex flex-wrap gap-2 justify-center">
+                                <!-- Array Elements injected by JS -->
+                            </div>
+                            
+                            <!-- Controls -->
+                            <div class="flex space-x-4">
+                                <button onclick="lsStep()" id="ls-next-btn" class="bg-orange-600 hover:bg-orange-700 text-white px-6 py-2 rounded-lg shadow-md transition-colors font-medium">Next Step</button>
+                                <button onclick="lsReset()" class="bg-white border border-slate-300 text-slate-600 px-6 py-2 rounded-lg hover:bg-slate-50 transition-colors">Reset</button>
+                            </div>
+
+                            <!-- Log -->
+                            <div id="ls-log" class="w-full bg-white p-4 rounded-lg border border-slate-200 h-24 overflow-y-auto text-sm font-mono text-slate-700 shadow-inner">
+                                Click 'Next Step' to start searching...
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Infix to Postfix Converter -->
+                    <div class="col-span-1 lg:col-span-2 bg-slate-50 rounded-xl p-6 border border-slate-200">
+                        <h3 class="text-lg font-bold text-slate-800 flex items-center mb-4">
+                            <span class="mr-2">🔄</span> Infix to Postfix Converter (Q16 OR)
+                        </h3>
+                        <div class="flex flex-col md:flex-row gap-4 items-center bg-white p-6 rounded-lg border border-slate-100">
+                            <div class="flex-1 w-full">
+                                <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Infix Expression</label>
+                                <input type="text" id="infix-input" value="(P+Q)*(R-Z)" readonly class="w-full bg-slate-50 border border-slate-300 rounded-lg px-4 py-2 font-mono text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-500">
+                                <p class="text-xs text-slate-400 mt-1">Problem from exam paper</p>
+                            </div>
+                            <div class="text-2xl text-slate-300">➔</div>
+                            <div class="flex-1 w-full">
+                                <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Postfix Result</label>
+                                <div id="postfix-result" class="w-full bg-orange-50 border border-orange-200 rounded-lg px-4 py-2 font-mono text-orange-800 font-bold min-h-[42px] flex items-center">
+                                    ?
+                                </div>
+                            </div>
+                            <button onclick="convertPostfix()" class="bg-slate-800 text-white px-6 py-2 rounded-lg hover:bg-slate-900 transition-colors">Convert</button>
+                        </div>
+                        <div class="mt-4 bg-blue-50 text-blue-800 p-4 rounded-lg text-sm">
+                            <strong>Logic:</strong> 
+                            1. Handle `(P+Q)` → `PQ+` <br>
+                            2. Handle `(R-Z)` → `RZ-` <br>
+                            3. Apply Multiplication `*` → `PQ+RZ-*`
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 4: SYSTEM ANALYSIS -->
+        <section id="systems-section" class="hidden space-y-8 animate-fade-in">
+            <div class="bg-white rounded-xl shadow-sm p-6 border border-slate-100">
+                <h2 class="text-2xl font-bold text-slate-800 mb-2">DB & Network Systems</h2>
+                <p class="text-slate-600 mb-6 leading-relaxed">
+                    Detailed analysis of **Section D** long-answer topics involving Database concepts and Network topologies. Use the tabs below to switch between comparison views.
+                </p>
+
+                <!-- Comparison Tabs -->
+                <div class="flex border-b border-gray-200 mb-6">
+                    <button onclick="switchSystemTab('fs-db')" id="tab-fs-db" class="px-4 py-2 text-sm font-medium text-orange-600 border-b-2 border-orange-600 focus:outline-none transition-colors">File System vs DBMS</button>
+                    <button onclick="switchSystemTab('keys')" id="tab-keys" class="px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-700 border-b-2 border-transparent focus:outline-none transition-colors">Primary vs Foreign Key</button>
+                    <button onclick="switchSystemTab('search')" id="tab-search" class="px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-700 border-b-2 border-transparent focus:outline-none transition-colors">Linear vs Binary Search</button>
+                </div>
+
+                <!-- Content Area -->
+                <div id="system-content" class="min-h-[300px]">
+                    <!-- File System vs DBMS (Default) -->
+                    <div id="content-fs-db" class="grid grid-cols-1 md:grid-cols-2 gap-6 animate-fade-in">
+                        <div class="bg-red-50 p-6 rounded-xl border border-red-100">
+                            <h3 class="font-bold text-red-800 text-lg mb-3">📂 File System Limitations</h3>
+                            <ul class="space-y-2 text-sm text-slate-700">
+                                <li class="flex items-start"><span class="mr-2 text-red-500">⚠</span> <strong>Data Redundancy:</strong> Same data duplicated in multiple files, wasting space.</li>
+                                <li class="flex items-start"><span class="mr-2 text-red-500">⚠</span> <strong>Data Inconsistency:</strong> Updates in one file might not reflect in another.</li>
+                                <li class="flex items-start"><span class="mr-2 text-red-500">⚠</span> <strong>Data Isolation:</strong> Difficult to combine data from different file formats.</li>
+                                <li class="flex items-start"><span class="mr-2 text-red-500">⚠</span> <strong>Security Issues:</strong> Hard to enforce granular user permissions.</li>
+                            </ul>
+                        </div>
+                        <div class="bg-green-50 p-6 rounded-xl border border-green-100">
+                            <h3 class="font-bold text-green-800 text-lg mb-3">🗄️ DBMS Advantages</h3>
+                            <ul class="space-y-2 text-sm text-slate-700">
+                                <li class="flex items-start"><span class="mr-2 text-green-500">✔</span> <strong>Centralized Control:</strong> Minimizes redundancy and ensures consistency.</li>
+                                <li class="flex items-start"><span class="mr-2 text-green-500">✔</span> <strong>Query Language (SQL):</strong> Efficient data retrieval and manipulation.</li>
+                                <li class="flex items-start"><span class="mr-2 text-green-500">✔</span> <strong>Concurrency Control:</strong> Handles multiple users safely.</li>
+                                <li class="flex items-start"><span class="mr-2 text-green-500">✔</span> <strong>Security:</strong> Robust access control mechanisms.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Primary vs Foreign Key (Hidden) -->
+                    <div id="content-keys" class="hidden grid grid-cols-1 md:grid-cols-2 gap-6 animate-fade-in">
+                         <div class="bg-indigo-50 p-6 rounded-xl border border-indigo-100 relative overflow-hidden">
+                            <div class="absolute top-0 right-0 p-4 opacity-10 text-6xl">🔑</div>
+                            <h3 class="font-bold text-indigo-900 text-lg mb-3">Primary Key (PK)</h3>
+                            <p class="text-sm text-slate-700 mb-4">Uniquely identifies each record in a table.</p>
+                            <ul class="text-sm space-y-2 text-slate-700">
+                                <li>• <strong>Uniqueness:</strong> Must be unique for every row.</li>
+                                <li>• <strong>Nulls:</strong> Cannot contain NULL values.</li>
+                                <li>• <strong>Example:</strong> `StudentID` in a Students table.</li>
+                                <li>• <strong>Count:</strong> Only one PK per table.</li>
+                            </ul>
+                        </div>
+                         <div class="bg-teal-50 p-6 rounded-xl border border-teal-100 relative overflow-hidden">
+                            <div class="absolute top-0 right-0 p-4 opacity-10 text-6xl">🔗</div>
+                            <h3 class="font-bold text-teal-900 text-lg mb-3">Foreign Key (FK)</h3>
+                            <p class="text-sm text-slate-700 mb-4">Links to a Primary Key in another table to create a relationship.</p>
+                            <ul class="text-sm space-y-2 text-slate-700">
+                                <li>• <strong>Referential Integrity:</strong> Ensures links between tables are valid.</li>
+                                <li>• <strong>Nulls:</strong> Can contain NULL values.</li>
+                                <li>• <strong>Example:</strong> `CourseID` in Students table linking to Courses.</li>
+                                <li>• <strong>Count:</strong> Multiple FKs allowed per table.</li>
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <!-- Search Comparison (Hidden) -->
+                    <div id="content-search" class="hidden animate-fade-in">
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full bg-white border border-gray-200 rounded-lg">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th class="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Feature</th>
+                                        <th class="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Linear Search</th>
+                                        <th class="py-3 px-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Binary Search</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-gray-200 text-sm">
+                                    <tr>
+                                        <td class="py-3 px-4 font-medium text-gray-900">Prerequisite</td>
+                                        <td class="py-3 px-4 text-gray-600">None (Unsorted list ok)</td>
+                                        <td class="py-3 px-4 text-gray-600 bg-orange-50 font-medium">List MUST be sorted</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-3 px-4 font-medium text-gray-900">Logic</td>
+                                        <td class="py-3 px-4 text-gray-600">Sequential check (one by one)</td>
+                                        <td class="py-3 px-4 text-gray-600">Divide and Conquer (Halving)</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-3 px-4 font-medium text-gray-900">Complexity</td>
+                                        <td class="py-3 px-4 text-gray-600">O(n) - Slower</td>
+                                        <td class="py-3 px-4 text-gray-600">O(log n) - Faster</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-3 px-4 font-medium text-gray-900">Best For</td>
+                                        <td class="py-3 px-4 text-gray-600">Small or unsorted lists</td>
+                                        <td class="py-3 px-4 text-gray-600">Large, sorted databases</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-slate-800 text-slate-300 py-8 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <p class="font-semibold text-white">SS-03 Computer Science (Optional)</p>
+            <p class="text-sm mt-2">Senior Secondary Examination 2024 - Interactive Solution Review</p>
+        </div>
+    </footer>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // --- DATA STORE ---
+
+        const mcqData = [
+            { id: 1, q: "When an operator is supplied with a value of incorrect data type then which exception is raised?", options: ["Type Error", "Value Error", "Import Error", "Name Error"], correct: 0, explain: "TypeError occurs when an operation is applied to an object of inappropriate type." },
+            { id: 2, q: "Which of the following is a built-in exception?", options: ["Name Error", "Zero Division Error", "IO Error", "All of these"], correct: 3, explain: "Python has many built-in exceptions including NameError, ZeroDivisionError, and IOError." },
+            { id: 3, q: "........... method is used to write the objects in a binary file.", options: ["Load()", "Dump()", "Seek()", "Tell()"], correct: 1, explain: "pickle.dump() is used to serialize and write objects to binary files." },
+            { id: 4, q: "Stack is a mechanism that implements ........... arrangement.", options: ["FIFO", "LILO", "LIFO", "None"], correct: 2, explain: "Stack follows Last In First Out (LIFO)." },
+            { id: 5, q: "........... and ........... are used to indicate beginning and end of queue.", options: ["Front and Rear", "Rear and Tail", "Top and Bottom", "Bottom and Top"], correct: 0, explain: "Front is for deletion, Rear is for insertion in a Queue." },
+            { id: 6, q: "Any algorithm that does not have any loop will have time complexity as", options: ["n", "n²", "1", "n+1"], correct: 2, explain: "No loops usually implies constant time, O(1)." },
+            { id: 7, q: "........... search takes an ordered list and divides it in the middle.", options: ["Linear Search", "Binary Search", "Hash Based", "All of these"], correct: 1, explain: "Binary search works on sorted lists by dividing the search interval in half." },
+            { id: 8, q: "The average of given values is called", options: ["Mode", "Median", "Mean", "Standard Deviation"], correct: 2, explain: "Mean is the arithmetic average." },
+            { id: 9, q: "........... is a container to store data in a computer.", options: ["Router", "SQL", "File system", "Primary Key"], correct: 2, explain: "At the OS level, the File System is the fundamental container for data." },
+            { id: 10, q: "Which of the following is data type in MySQL?", options: ["CHAR(n)", "INT", "FLOAT", "All of these"], correct: 3, explain: "All listed options are valid MySQL data types." },
+            { id: 11, q: "Which of the following is a type of Network?", options: ["LAN", "MAN", "WAN", "All of these"], correct: 3, explain: "LAN, MAN, and WAN are standard network classifications." },
+            { id: 12, q: "Which protocol is used to transfer files from one machine to another?", options: ["HTTP", "FTP", "SMTP", "PPP"], correct: 1, explain: "FTP stands for File Transfer Protocol." },
+            { id: 13, q: "Which of the following is a Malware?", options: ["Virus", "Trojan", "Spyware", "All of these"], correct: 3, explain: "All listed are types of malicious software." },
+            { id: 14, q: "Which of the following is a wired transmission media?", options: ["Twisted Pair", "Co-axial", "Optical Fiber", "All of these"], correct: 3, explain: "These are all physical cabling standards." },
+            { id: 15, q: "Which of the following is a Maths Function?", options: ["LENGTH()", "DATE()", "YEAR()", "POWER(x,y)"], correct: 3, explain: "POWER(x,y) calculates x raised to the power of y." },
+            { id: 16, q: "What is IP address?", options: ["Internet Power Address", "Internet Protocol Address", "Industry Power Address", "Industry Protocol Address"], correct: 1, explain: "IP stands for Internet Protocol." }
+        ];
+
+        const blankData = [
+            { id: 1, text: "_____ exception is raised when there is an error in the syntax of the Python Code.", ans: "SyntaxError" },
+            { id: 2, text: "To open a file in Python _____ function is used.", ans: "open()" },
+            { id: 3, text: "Full Name of RDBMS is _____.", ans: "Relational Database Management System" },
+            { id: 4, text: "_____ is the difference between maximum and minimum values of data.", ans: "Range" },
+            { id: 5, text: "_____ and _____ are two basic operations performed on a stack.", ans: "Push, Pop" },
+            { id: 6, text: "Full Name of LIFO is _____.", ans: "Last In First Out" },
+            { id: 7, text: "_____ is an example of storage device.", ans: "Hard Disk / Pen Drive" },
+            { id: 8, text: "There are _____ bits in 1kb.", ans: "8192 (or 1024)" },
+            { id: 9, text: "<r>, opens the file in _____ mode.", ans: "Read" },
+            { id: 10, text: "Full Name of WWW is _____.", ans: "World Wide Web" }
+        ];
+
+        const conceptsData = [
+            { title: "Exception", category: "Python", q: "What is an Exception?", a: "An event or error during program execution that disrupts the normal flow of instructions." },
+            { title: "Text File", category: "Python", q: "What is a Text File?", a: "A file storing data as a sequence of characters (ASCII/Unicode), readable by humans." },
+            { title: "Stack", category: "DS", q: "What is a Stack?", a: "A linear data structure following LIFO (Last In First Out), where insertion and deletion happen at the 'Top'." },
+            { title: "Sorting Methods", category: "DS", q: "Name two Sorting methods.", a: "1. Bubble Sort<br>2. Selection Sort (or Insertion/Merge Sort)" },
+            { title: "Mean", category: "DS", q: "What is Mean?", a: "The arithmetic average of a set of numbers, calculated by dividing the sum by the count." },
+            { title: "SQL Date Func", category: "SQL", q: "Two Date functions in SQL?", a: "1. NOW() - Current date & time<br>2. DATE() - Extracts date part" },
+            { title: "Close() Method", category: "Python", q: "Purpose of Close()?", a: "Closes an open file, flushes buffers, and releases system resources. Essential for data integrity." },
+            { title: "Binary Files", category: "Python", q: "Understand by Binary Files?", a: "Files storing data in machine-readable 0s and 1s (memory format). Efficient for images/objects. Not human-readable." },
+            { title: "Queue Uses", category: "DS", q: "Three uses of Queue?", a: "1. CPU Scheduling<br>2. Printer Spooling<br>3. Data Buffering" },
+            { title: "Foreign Key", category: "SQL", q: "What is Foreign Key?", a: "A field referring to the Primary Key of another table, maintaining referential integrity." },
+            { title: "Bubble Sort", category: "DS", q: "What is Bubble Sort?", a: "Simple algorithm that repeatedly swaps adjacent elements if they are in the wrong order." },
+            { title: "CREATE TABLE", category: "SQL", q: "Use of CREATE TABLE?", a: "Defines a new table structure: name, columns, data types, and constraints." },
+            { title: "Star Topology", category: "Networks", q: "What is Star Topology?", a: "All nodes connect individually to a central hub/switch. If the hub fails, the network fails." },
+            { title: "DEQUE", category: "DS", q: "What is DEQUE?", a: "Double Ended Queue. Allows insertion and deletion from both Front and Rear ends." }
+        ];
+
+        // --- STATE ---
+        let quizScore = 0;
+        let answeredIds = new Set();
+        let currentLsStep = 0;
+        const lsTarget = 20;
+        const lsArray = [15, 4, 27, 20, 31, 9];
+        let lsFound = false;
+
+        // --- INIT ---
+        document.addEventListener('DOMContentLoaded', () => {
+            renderQuiz();
+            renderConcepts('all');
+            initChart();
+            renderLsArray();
+            document.getElementById('nav-quiz').click(); // Default tab
+        });
+
+        // --- NAVIGATION ---
+        function switchTab(tabId) {
+            // Hide all sections
+            document.querySelectorAll('main > section').forEach(el => el.classList.add('hidden'));
+            // Show target
+            document.getElementById(tabId + '-section').classList.remove('hidden');
+            
+            // Update Nav Styles
+            document.querySelectorAll('nav button').forEach(el => el.classList.remove('active-nav'));
+            const desktopBtn = document.getElementById('nav-' + tabId);
+            if(desktopBtn) desktopBtn.classList.add('active-nav');
+            
+            // Mobile menu logic handled in toggle
+        }
+
+        function toggleMobileMenu() {
+            const menu = document.getElementById('mobile-menu');
+            menu.classList.toggle('hidden');
+        }
+
+        // --- QUIZ LOGIC ---
+        function renderQuiz() {
+            const container = document.getElementById('quiz-container');
+            container.innerHTML = '';
+
+            // MCQs
+            mcqData.forEach(item => {
+                const el = document.createElement('div');
+                el.className = 'bg-white border border-slate-200 rounded-lg p-5 shadow-sm transition-all-300';
+                el.innerHTML = `
+                    <div class="flex justify-between items-start mb-3">
+                        <span class="text-xs font-bold text-orange-600 bg-orange-50 px-2 py-1 rounded">Q${item.id}</span>
+                        <span class="text-xs text-slate-400">MCQ</span>
+                    </div>
+                    <p class="font-medium text-slate-800 mb-4">${item.q}</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="opts-${item.id}">
+                        ${item.options.map((opt, idx) => `
+                            <button onclick="checkAnswer(${item.id}, ${idx})" 
+                                class="option-btn text-left px-4 py-3 rounded-lg border border-slate-200 hover:bg-slate-50 text-sm transition-colors text-slate-600">
+                                ${String.fromCharCode(65+idx)}) ${opt}
+                            </button>
+                        `).join('')}
+                    </div>
+                    <div id="feedback-${item.id}" class="hidden mt-4 p-3 bg-slate-50 rounded text-sm text-slate-700 border-l-4 border-slate-300"></div>
+                `;
+                container.appendChild(el);
+            });
+
+            // Blank Fillers Header
+            const divider = document.createElement('div');
+            divider.className = 'mt-8 mb-4 border-t border-slate-200 pt-4';
+            divider.innerHTML = '<h3 class="text-xl font-bold text-slate-800">Fill in the Blanks</h3>';
+            container.appendChild(divider);
+
+            // Blanks
+            const blankGrid = document.createElement('div');
+            blankGrid.className = 'grid grid-cols-1 md:grid-cols-2 gap-4';
+            blankData.forEach(item => {
+                const el = document.createElement('div');
+                el.className = 'bg-slate-50 p-4 rounded-lg border border-slate-100';
+                el.innerHTML = `
+                    <p class="text-sm text-slate-700 leading-relaxed">${item.text.replace('_____', `<span class="border-b-2 border-orange-400 font-bold text-orange-700 px-1 mx-1 cursor-pointer" title="Click to reveal" onclick="this.innerText='${item.ans}'">_____</span>`)}</p>
+                `;
+                blankGrid.appendChild(el);
+            });
+            container.appendChild(blankGrid);
+        }
+
+        function checkAnswer(qId, selectedIdx) {
+            if (answeredIds.has(qId)) return; // Prevent re-answering
+            answeredIds.add(qId);
+
+            const question = mcqData.find(q => q.id === qId);
+            const isCorrect = selectedIdx === question.correct;
+            const parent = document.getElementById(`opts-${qId}`);
+            const buttons = parent.getElementsByTagName('button');
+            const feedback = document.getElementById(`feedback-${qId}`);
+
+            // Update UI
+            if (isCorrect) {
+                buttons[selectedIdx].classList.add('correct');
+                quizScore++;
+                feedback.innerHTML = `<strong>Correct!</strong> ${question.explain}`;
+                feedback.classList.add('border-green-500', 'bg-green-50');
+            } else {
+                buttons[selectedIdx].classList.add('incorrect');
+                buttons[question.correct].classList.add('correct'); // Show correct one
+                feedback.innerHTML = `<strong>Incorrect.</strong> The correct answer is <em>${question.options[question.correct]}</em>. ${question.explain}`;
+                feedback.classList.add('border-red-500', 'bg-red-50');
+            }
+            feedback.classList.remove('hidden');
+            
+            // Update Score
+            document.getElementById('score-display').innerText = `${quizScore} / ${mcqData.length}`;
+        }
+
+        function resetQuiz() {
+            quizScore = 0;
+            answeredIds.clear();
+            document.getElementById('score-display').innerText = '0 / 0';
+            renderQuiz();
+        }
+
+        // --- CONCEPTS LOGIC ---
+        function filterConcepts(cat) {
+            renderConcepts(cat);
+            // Update button styles can be added here
+        }
+
+        function renderConcepts(filter) {
+            const grid = document.getElementById('concepts-grid');
+            grid.innerHTML = '';
+            
+            const filtered = filter === 'all' ? conceptsData : conceptsData.filter(c => c.category === filter);
+
+            filtered.forEach((item, idx) => {
+                const el = document.createElement('div');
+                el.className = 'bg-white border border-slate-200 rounded-xl p-6 shadow-sm card-hover cursor-pointer group relative overflow-hidden min-h-[160px] flex flex-col justify-center items-center text-center';
+                el.onclick = () => {
+                    const ansDiv = document.getElementById(`ans-${idx}`);
+                    const qDiv = document.getElementById(`q-${idx}`);
+                    const badge = document.getElementById(`badge-${idx}`);
+                    if (ansDiv.classList.contains('hidden')) {
+                        ansDiv.classList.remove('hidden');
+                        qDiv.classList.add('hidden');
+                        el.classList.add('bg-slate-50');
+                    } else {
+                        ansDiv.classList.add('hidden');
+                        qDiv.classList.remove('hidden');
+                        el.classList.remove('bg-slate-50');
+                    }
+                };
+
+                el.innerHTML = `
+                    <span id="badge-${idx}" class="absolute top-3 right-3 text-[10px] uppercase font-bold text-slate-400 bg-slate-100 px-2 py-1 rounded-full">${item.category}</span>
+                    <div id="q-${idx}" class="transition-all-300">
+                        <h3 class="text-lg font-bold text-slate-700">${item.title}</h3>
+                        <p class="text-sm text-slate-500 mt-2">Click to reveal Answer</p>
+                    </div>
+                    <div id="ans-${idx}" class="hidden animate-fade-in w-full">
+                        <p class="text-sm font-semibold text-orange-600 mb-1">Answer:</p>
+                        <p class="text-slate-700 text-sm leading-relaxed">${item.a}</p>
+                    </div>
+                `;
+                grid.appendChild(el);
+            });
+        }
+
+        // --- ALGORITHM LOGIC ---
+        
+        // 1. Chart.js for Time Complexity
+        function initChart() {
+            const ctx = document.getElementById('complexityChart').getContext('2d');
+            const dataPoints = Array.from({length: 10}, (_, i) => i + 1); // 1 to 10
+            
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: dataPoints,
+                    datasets: [
+                        { label: 'O(1) - Constant', data: dataPoints.map(() => 1), borderColor: '#10b981', tension: 0.1 },
+                        { label: 'O(log n) - Logarithmic', data: dataPoints.map(x => Math.log2(x)), borderColor: '#3b82f6', tension: 0.4 },
+                        { label: 'O(n) - Linear', data: dataPoints, borderColor: '#f59e0b', tension: 0.1 },
+                        { label: 'O(n²) - Quadratic', data: dataPoints.map(x => x*x), borderColor: '#ef4444', tension: 0.4 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true, title: { display: true, text: 'Time / Operations' } },
+                        x: { title: { display: true, text: 'Input Size (n)' } }
+                    }
+                }
+            });
+        }
+
+        // 2. Linear Search Simulation
+        function renderLsArray() {
+            const container = document.getElementById('ls-array');
+            container.innerHTML = '';
+            lsArray.forEach((val, idx) => {
+                const box = document.createElement('div');
+                box.id = `ls-box-${idx}`;
+                box.className = 'w-10 h-10 md:w-12 md:h-12 flex items-center justify-center rounded border-2 border-slate-300 bg-white font-bold text-slate-700 transition-all-300';
+                box.innerText = val;
+                container.appendChild(box);
+            });
+        }
+
+        function lsStep() {
+            if (lsFound) return;
+            const log = document.getElementById('ls-log');
+            const box = document.getElementById(`ls-box-${currentLsStep}`);
+            const val = lsArray[currentLsStep];
+
+            // Reset previous highlights if moving
+            if (currentLsStep > 0 && !lsFound) {
+                 document.getElementById(`ls-box-${currentLsStep-1}`).classList.remove('border-blue-500', 'bg-blue-50');
+            }
+
+            if (currentLsStep < lsArray.length) {
+                // Highlight current
+                box.classList.add('border-blue-500', 'bg-blue-50');
+                
+                let msg = document.createElement('div');
+                msg.className = "mb-1";
+                
+                if (val === lsTarget) {
+                    lsFound = true;
+                    box.classList.remove('border-blue-500', 'bg-blue-50');
+                    box.classList.add('border-green-500', 'bg-green-100', 'text-green-800');
+                    msg.innerHTML = `<span class="text-green-600 font-bold">✓ Match Found!</span> Element ${lsTarget} found at Index ${currentLsStep}.`;
+                    document.getElementById('ls-next-btn').disabled = true;
+                    document.getElementById('ls-next-btn').classList.add('opacity-50', 'cursor-not-allowed');
+                } else {
+                    msg.innerHTML = `Step ${currentLsStep+1}: Index ${currentLsStep} contains ${val}. ${val} != ${lsTarget}. Move next.`;
+                    currentLsStep++;
+                }
+                log.appendChild(msg);
+                log.scrollTop = log.scrollHeight;
+            } else {
+                let msg = document.createElement('div');
+                msg.innerText = "End of list. Element not found.";
+                log.appendChild(msg);
+            }
+        }
+
+        function lsReset() {
+            currentLsStep = 0;
+            lsFound = false;
+            document.getElementById('ls-log').innerHTML = 'Click \'Next Step\' to start searching...';
+            document.getElementById('ls-next-btn').disabled = false;
+            document.getElementById('ls-next-btn').classList.remove('opacity-50', 'cursor-not-allowed');
+            renderLsArray();
+        }
+
+        // 3. Postfix Conversion
+        function convertPostfix() {
+            // Logic mimicking Q16 OR: (P+Q)*(R-Z) -> PQ+RZ-*
+            const resDiv = document.getElementById('postfix-result');
+            // Hardcoded strictly for the interactive experience as building a generic parser is overkill for this scope,
+            // but the logic is explained in the module.
+            resDiv.innerHTML = "PQ+RZ-*";
+            resDiv.classList.add('bg-green-100', 'text-green-800', 'border-green-200');
+            setTimeout(() => {
+                resDiv.classList.remove('bg-green-100', 'text-green-800', 'border-green-200');
+            }, 2000);
+        }
+
+        // --- SYSTEM TABS LOGIC ---
+        function switchSystemTab(tabName) {
+            // Hide Contents
+            ['fs-db', 'keys', 'search'].forEach(t => {
+                document.getElementById('content-' + t).classList.add('hidden');
+                const btn = document.getElementById('tab-' + t);
+                btn.classList.remove('border-orange-600', 'text-orange-600');
+                btn.classList.add('border-transparent', 'text-slate-500');
+            });
+            
+            // Show Target
+            document.getElementById('content-' + tabName).classList.remove('hidden');
+            const activeBtn = document.getElementById('tab-' + tabName);
+            activeBtn.classList.remove('border-transparent', 'text-slate-500');
+            activeBtn.classList.add('border-orange-600', 'text-orange-600');
+        }
+
+    </script>
+</body>
+</html>
